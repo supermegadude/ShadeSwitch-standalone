@@ -45,7 +45,14 @@ jobs:
             echo "signing=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Tests, lint, debug and optimized release
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
+        # Maven Central sometimes rate-limits shared runners (HTTP 429). Retry with a pause.
+        run: |
+          tasks=":app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease"
+          for attempt in 1 2 3; do
+            ./gradlew --no-daemon $tasks && exit 0
+            [[ $attempt -lt 3 ]] && { echo "::warning::Gradle attempt $attempt failed; retrying in $((attempt * 60)) s"; sleep $((attempt * 60)); }
+          done
+          exit 1
       - name: Sign both APKs with repository keystore
         if: steps.secrets.outputs.signing == 'true'
         env:
