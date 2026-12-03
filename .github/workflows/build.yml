@@ -1,0 +1,78 @@
+name: Build APKs
+
+on:
+  push:
+    branches: [main, no-swipe-panel-switch]
+  pull_request:
+    branches: [main, no-swipe-panel-switch]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apk-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.1.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v4.0.4
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v6.4.1
+      - name: Install Android SDK packages
+        run: sdkmanager "platforms;android-37.0" "build-tools;37.0.0"
+      - name: Check repository signing secrets
+        id: secrets
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [[ -n "$KEYSTORE_BASE64" && -n "$KEYSTORE_PASSWORD" ]]; then
+            echo "signing=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::KEYSTORE_BASE64 / KEYSTORE_PASSWORD not set: checks run, APKs are uploaded unsigned."
+            echo "signing=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Tests, lint, debug and optimized release
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:lintRelease :app:assembleDebug :app:assembleRelease
+      - name: Sign both APKs with repository keystore
+        if: steps.secrets.outputs.signing == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEYSTORE_ALIAS: ${{ secrets.KEYSTORE_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: bash scripts/package-apks.sh
+      - name: Collect unsigned APKs
+        if: github.event_name != 'pull_request' && steps.secrets.outputs.signing != 'true'
+        run: |
+          mkdir -p artifacts
+          cp app/build/outputs/apk/debug/app-debug.apk artifacts/
+          cp app/build/outputs/apk/release/app-release-unsigned.apk artifacts/
+      - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: apks-${{ github.ref_name }}-${{ github.sha }}
+          path: artifacts/
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v7.0.2
+        if: always()
+        with:
+          name: checks-${{ github.run_id }}
+          path: |
+            app/build/reports/
+            app/build/outputs/mapping/release/
+          if-no-files-found: ignore
+          retention-days: 14

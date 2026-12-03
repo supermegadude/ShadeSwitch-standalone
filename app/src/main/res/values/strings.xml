@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">ShadeSwitch</string>
+    <string name="xposed_description">Reduces Quick Settings lag on Samsung One UI: lighter media-player wave sampling, optional lighter panel blur and cached album-art colours, each switchable live. Includes presets, a health check, a hook inspector and a shade-timing benchmark.</string>
+</resources>

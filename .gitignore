@@ -1,0 +1,42 @@
+# Build and IDE artifacts
+.gradle/
+build/
+*.iml
+.idea/
+
+# Local configuration
+local.properties
+
+# Android Studio / IntelliJ
+.idea/caches/
+.idea/libraries/
+.idea/modules.xml
+.idea/workspace.xml
+.idea/navEditor.xml
+.idea/assetWizardSettings.xml
+.idea/modules/
+.idea/runConfigurations/
+captures/
+
+# OS specific
+.DS_Store
+Thumbs.db
+
+# Gradle and Wrapper
+.gradle/
+# Commit the Gradle wrapper for reproducible builds.
+
+# Log files
+*.log
+
+# Keystores (Never commit your signing keys!)
+*.jks
+*.keystore
+*.p12
+
+# Locally packaged APKs and Python cache
+artifacts/
+__pycache__/
+
+# Release APKs built locally
+dist/
